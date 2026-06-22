@@ -1,0 +1,3 @@
+Drafting the header component.
+Drafting the button layout.
+Fixed minor alignment bug on layout.
