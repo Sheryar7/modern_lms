@@ -56,7 +56,17 @@ export async function proxy(request: NextRequest) {
   );
 
   // This refreshes the session if it's expired
-  const { data: { user } } = await supabase.auth.getUser();
+  let user = null;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (!error && data?.user) {
+      user = data.user;
+    }
+  } catch (error) {
+    // If Supabase is momentarily unreachable (e.g. offline, DNS resolution failure),
+    // prevent the proxy from crashing the server.
+    console.warn("Proxy auth check error:", error);
+  }
 
   // Protect dashboard routes
   if (!user && request.nextUrl.pathname.startsWith("/dashboard")) {

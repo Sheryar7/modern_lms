@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase-client"; 
+import { useAuthContext } from "@/providers/AuthProvider";
 
 import {
   ArrowRight,
@@ -21,28 +20,7 @@ import {
 } from "lucide-react";
 
 export default function HomePage() {
-  const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  // Check user session status on mount
-  useEffect(() => {
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      setUser(session?.user ?? null);
-      setLoading(false);
-    };
-
-    checkUser();
-
-    // FIXED: Handled parameters correctly without triggering implicit any or invalid string assignments
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
+  const { user, loading } = useAuthContext();
 
   const features = [
     {

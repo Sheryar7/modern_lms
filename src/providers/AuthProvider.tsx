@@ -20,29 +20,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const fetchProfileForUser = async (activeUser: any) => {
+    if (!activeUser) {
+      setProfile(null);
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name, role, email")
+        .eq("id", activeUser.id)
+        .single();
+
+      if (!error && data) {
+        setProfile(data as UserProfile);
+      } else {
+        setProfile(null);
+      }
+    } catch (err: any) {
+      if (err?.name === "AbortError" || String(err?.message || err).includes("Lock broken")) {
+        return;
+      }
+      console.error("Failed to fetch profile:", err);
+      setProfile(null);
+    }
+  };
+
   const loadSession = async () => {
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const activeUser = session?.user ?? null;
       setUser(activeUser);
-
-      if (activeUser) {
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("id, full_name, role, email")
-          .eq("id", activeUser.id)
-          .single();
-
-        if (!error && data) {
-          setProfile(data as UserProfile);
-        } else {
-          setProfile(null);
-        }
-      } else {
-        setProfile(null);
+      await fetchProfileForUser(activeUser);
+    } catch (err: any) {
+      if (err?.name === "AbortError" || String(err?.message || err).includes("Lock broken")) {
+        return;
       }
-    } catch (err) {
       console.error("AuthProvider load session failed:", err);
       setProfile(null);
       setUser(null);
@@ -53,13 +67,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     loadSession();
-    const { data: subscription } = supabase.auth.onAuthStateChange(async (_, session) => {
-      setUser(session?.user ?? null);
-      await loadSession();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      // Avoid competing with loadSession() during initial mount
+      if (event === "INITIAL_SESSION") {
+        return;
+      }
+      const activeUser = session?.user ?? null;
+      setUser(activeUser);
+      await fetchProfileForUser(activeUser);
+      setLoading(false);
     });
 
     return () => {
-      subscription?.subscription.unsubscribe();
+      subscription.unsubscribe();
     };
   }, []);
 

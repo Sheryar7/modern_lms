@@ -7,10 +7,11 @@ import Image from "next/image";
 
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase-client";
+import { useAuthContext } from "@/providers/AuthProvider";
 
 import LogoutButton from "@/features/auth/components/LogoutButton";
 
-import type { RealtimeChannel, User } from "@supabase/supabase-js";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import {
   ArrowRight,
   BookOpen,
@@ -23,8 +24,8 @@ import {
 
 export default function Navbar() {
   const pathname = usePathname();
+  const { user } = useAuthContext();
 
-  const [user, setUser] = useState<User | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const [profile, setProfile] = useState({
@@ -32,32 +33,6 @@ export default function Navbar() {
     name: "",
     avatar: "",
   });
-
-  // AUTH SESSION
-
-  useEffect(() => {
-    const getSession = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      setUser(session?.user ?? null);
-    };
-
-    getSession();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setUser(session?.user ?? null);
-      }
-    );
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
 
   // PROFILE FETCH & REAL-TIME SYNC
 
